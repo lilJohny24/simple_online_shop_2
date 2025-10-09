@@ -1,0 +1,7 @@
+alembic
+sqlalchemy
+fastapi
+uvicorn[standard]
+asyncpg
+psycopg2-binary
+redis

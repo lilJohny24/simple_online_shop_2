@@ -1,0 +1,15 @@
+FROM python:3.12-slim
+
+WORKDIR /online_shop
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Используйте python -m alembic
+CMD ["python", "-m", "alembic", "upgrade", "head"]
+
+
+# docker-compose run --rm migrations alembic revision --autogenerate -m "first"
+# docker-compose run --rm migrations alembic upgrade head  

@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16
+    restart: always
+    shm_size: 128mb
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_USER: postgres
+      POSTGRES_DB: online_shop
+    ports:
+      - '5432:5432'
+    networks:
+      - online_shop-net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./alembic/versions:/app/alembic/versions
+
+  cache:
+    image: redis:7
+    restart: always
+    ports:
+      - '6380:6379'
+    networks:
+      - online_shop-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    environment:
+      REDIS_PASSWORD: password
+
+
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - '5051:80'
+    networks:
+      - online_shop-net
+    depends_on:
+      - db
+    links:
+      - db:db
+
+
+  migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrations
+    networks:
+      - online_shop-net
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/online_shop
+    volumes:
+    - ./infastructure/database/database.py:/online_shop/infastructure/database/database.py
+    - ./alembic:/online_shop/alembic
+    - ./alembic/versions:/online_shop/alembic/versions
+
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    networks:
+      - online_shop-net
+    restart: on-failure
+    depends_on:
+      - db
+      - cache
+      - migrations
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/online_shop
+      REDIS_URL: redis://cache:6379/0  # Внутри контейнера порт остается 6379
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+
+
+
+volumes:
+  postgres_data:
+
+networks:
+  online_shop-net:
+    driver: bridge
+      
