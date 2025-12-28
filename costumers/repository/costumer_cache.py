@@ -1,5 +1,5 @@
 from redis import asyncio as Redis 
-from costumers.schema import CostumerSchema
+from costumers.user_profile.schema import CostumerSchema
 
 
 class CostumerCache:

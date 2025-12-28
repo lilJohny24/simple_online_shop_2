@@ -5,6 +5,7 @@ class SellerSchema(BaseModel):
     id: int
     name: str
     balance: int
+    email: Optional[str] = None
     products: List['ProductSchema'] = []  # Теперь показываем товары
 
     class Config:

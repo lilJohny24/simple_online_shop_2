@@ -7,8 +7,10 @@ from alembic import context
 from infastructure.database.database import Base
 
 # Явно импортируем ВСЕ модели
-from sellers.models import Seller, Product
-from costumers.models import Costumer
+from sellers.models import Product
+#from costumers.models import Costumer
+from sellers.user_profile.models import SellerProfile
+from costumers.user_profile.models import CostumerProfile
 
 config = context.config
 

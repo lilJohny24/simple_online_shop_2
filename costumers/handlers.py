@@ -2,8 +2,9 @@
 from typing import Annotated, List
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from costumers.schema import AddProductToBasket, CostumerByProductPromptly, CostumerCreateSchema, CostumerSchema, CostumerTopUpSchema, DeleteCostumerSchema, ProductSchema, PurchaseBasketSchema, RemoveFromBasketSchema
+from costumers.schema import AddProductToBasket, CostumerByProductPromptly, CostumerTopUpSchema, DeleteCostumerSchema, PurchaseBasketSchema, RemoveFromBasketSchema
 from costumers.service import CostumerService
+from costumers.user_profile.schema import CostumerSchema, ProductSchema, CostumerCreateSchema
 
 from dependency import get_costumer_service
 

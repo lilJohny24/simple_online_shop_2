@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 from costumers.repository.costumer import CostumerRepository
 from costumers.repository.costumer_cache import CostumerCache
-from costumers.schema import CostumerByProductPromptly, CostumerCreateSchema, CostumerSchema, ProductSchema
+#from costumers.schema import CostumerByProductPromptly, CostumerCreateSchema, ProductSchema
+from costumers.user_profile.schema import CostumerSchema, CostumerCreateSchema, ProductSchema
 
 @dataclass 
 class CostumerService:
@@ -11,10 +12,10 @@ class CostumerService:
 
     async def get_costumers(self) -> list[CostumerSchema]:
         # Сначала пробуем получить из кэша
-        cached_costumers = await self.costumer_cache.get_costumers()
-        if cached_costumers:
-            print("✅ Данные из кэша")
-            return cached_costumers
+        #cached_costumers = await self.costumer_cache.get_costumers()
+        #if cached_costumers:
+            #print("✅ Данные из кэша")
+           # return cached_costumers
         
         # Если в кэше нет, получаем из БД и сохраняем в кэш
         print("🔄 Данные из БД, сохраняем в кэш")
@@ -22,7 +23,7 @@ class CostumerService:
         costumers_schema = [CostumerSchema.model_validate(costumer, from_attributes=True) for costumer in costumers]
         
         # Сохраняем в кэш
-        await self.costumer_cache.set_costumers(costumers_schema)
+        #await self.costumer_cache.set_costumers(costumers_schema)
         
         return costumers_schema
 

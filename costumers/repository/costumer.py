@@ -1,10 +1,13 @@
 from sqlalchemy import select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from costumers.models import Costumer
+#from costumers.models import Costumer
 from costumers.schema import CostumerCreateSchema
 from sellers.models import Product
-from sellers.models import Seller
+#from sellers.models import Seller
+from costumers.user_profile.models import CostumerProfile
+from sellers.user_profile.models import SellerProfile
+from payment import create_payment
 
 
 
@@ -16,31 +19,32 @@ class CostumerRepository:
     async def get_costumers(self):
         # Загружаем покупателей вместе с их товарами
         result = await self.db_session.execute(
-            select(Costumer).options(selectinload(Costumer.products))
+            select(CostumerProfile).options(selectinload(CostumerProfile.products))
         )
         return result.scalars().all()
 
-    async def get_costumer(self, costumer_id: int) -> Costumer | None:
+    async def get_costumer(self, costumer_id: int) -> CostumerProfile | None:
         # Загружаем покупателя вместе с товарами
         result = await self.db_session.execute(
-            select(Costumer)
-            .where(Costumer.id == costumer_id)
-            .options(selectinload(Costumer.products))
+            select(CostumerProfile)
+            .where(CostumerProfile.id == costumer_id)
+            .options(selectinload(CostumerProfile.products))
         )
         return result.scalar_one_or_none()
 
 
-    async def create_costumer(self, costumer: CostumerCreateSchema) -> Costumer:
-        costumer_model = Costumer(name=costumer.name)
+    async def create_costumer(self, costumer: CostumerCreateSchema) -> CostumerProfile:
+        costumer_model = CostumerProfile(name=costumer.name)
         self.db_session.add(costumer_model)
         await self.db_session.commit()
         await self.db_session.refresh(costumer_model)
         return costumer_model
     
-    
-    async def top_up_balance(self, costumer_name: str, amount: int) -> Costumer:
+
+
+    async def top_up_balance(self, costumer_name: str, amount: int) -> CostumerProfile:
         result = await self.db_session.execute(
-            select(Costumer).where(Costumer.name == costumer_name)
+            select(CostumerProfile).where(CostumerProfile.name == costumer_name)
         )
         costumer = result.scalar_one_or_none()
         
@@ -48,6 +52,7 @@ class CostumerRepository:
             raise ValueError(f"Customer with name {costumer_name} not found")
         
         # Увеличиваем баланс
+        print(create_payment(amount))
         costumer.balance += amount
         # Сохраняем изменения
         await self.db_session.commit()
@@ -55,7 +60,7 @@ class CostumerRepository:
         return costumer
     
     
-    async def by_product_promptly(self, costumer_name: str, product_id: int) -> Costumer:
+    async def by_product_promptly(self, costumer_name: str, product_id: int) -> CostumerProfile:
         # 1. Получаем количество товара
         amount_of_sellers = await self.db_session.execute(
             select(Product.amount_of_seller).where(Product.id == product_id)
@@ -64,7 +69,7 @@ class CostumerRepository:
         
         # 2. Получаем баланс покупателя
         balance_of_costumer = await self.db_session.execute(
-            select(Costumer.balance).where(Costumer.name == costumer_name)
+            select(CostumerProfile.balance).where(CostumerProfile.name == costumer_name)
         )
         balance_of_costumer_result = balance_of_costumer.scalar_one_or_none()
 
@@ -79,7 +84,7 @@ class CostumerRepository:
         
         # 4. Получаем баланс продавца
         balance_of_seller = await self.db_session.execute(
-            select(Seller.balance).where(Seller.id == product_obj.seller_id)
+            select(SellerProfile.balance).where(SellerProfile.id == product_obj.seller_id)
         )
         balance_of_seller_result = balance_of_seller.scalar_one_or_none()
 
@@ -105,25 +110,26 @@ class CostumerRepository:
             
             # Увеличиваем баланс продавца
             await self.db_session.execute(
-                update(Seller)
-                .where(Seller.id == product_obj.seller_id)
-                .values(balance=Seller.balance + product_price_result)
+                update(SellerProfile)
+                .where(SellerProfile.id == product_obj.seller_id)
+                .values(balance=SellerProfile.balance + product_price_result)
             )
             
             # Уменьшаем баланс покупателя
+            print(create_payment(product_price_result))
             await self.db_session.execute(
-                update(Costumer)
-                .where(Costumer.name == costumer_name)
-                .values(balance=Costumer.balance - product_price_result)
+                update(CostumerProfile)
+                .where(CostumerProfile.name == costumer_name)
+                .values(balance=CostumerProfile.balance - product_price_result)
             )
 
             await self.db_session.commit()
             
             # Получаем обновленного покупателя с ЗАГРУЖЕННЫМИ товарами
             updated_costumer_result = await self.db_session.execute(
-                select(Costumer)
-                .where(Costumer.name == costumer_name)
-                .options(selectinload(Costumer.products))  # ВАЖНО: добавляем загрузку товаров
+                select(CostumerProfile)
+                .where(CostumerProfile.name == costumer_name)
+                .options(selectinload(CostumerProfile.products))  # ВАЖНО: добавляем загрузку товаров
             )
             updated_costumer = updated_costumer_result.scalar_one_or_none()
             
@@ -147,7 +153,7 @@ class CostumerRepository:
 
         # Получаем покупателя
         costumer_result = await self.db_session.execute(
-            select(Costumer).where(Costumer.name == costumer_name)
+            select(CostumerProfile).where(CostumerProfile.name == costumer_name)
         )
         costumer_obj = costumer_result.scalar_one_or_none()
 
@@ -175,13 +181,13 @@ class CostumerRepository:
         return updated_product
     
 
-    async def remove_product_from_basket(self, costumer_name: str, product_id: int) -> Costumer:
+    async def remove_product_from_basket(self, costumer_name: str, product_id: int) -> CostumerProfile:
         """
         Удаляет товар из корзины покупателя
         """
         # 1. Получаем покупателя
         costumer_result = await self.db_session.execute(
-            select(Costumer).where(Costumer.name == costumer_name)
+            select(CostumerProfile).where(CostumerProfile.name == costumer_name)
         )
         costumer = costumer_result.scalar_one_or_none()
         
@@ -212,24 +218,24 @@ class CostumerRepository:
 
         # 5. Получаем обновленного покупателя с товарами
         updated_costumer_result = await self.db_session.execute(
-            select(Costumer)
-            .where(Costumer.name == costumer_name)
-            .options(selectinload(Costumer.products))
+            select(CostumerProfile)
+            .where(CostumerProfile.name == costumer_name)
+            .options(selectinload(CostumerProfile.products))
         )
         updated_costumer = updated_costumer_result.scalar_one_or_none()
         
         return updated_costumer
     
 
-    async def purchase_basket(self, costumer_name: str) -> Costumer:
+    async def purchase_basket(self, costumer_name: str) -> CostumerProfile:
         """
         Покупает все товары в корзине покупателя
         """
         # 1. Получаем покупателя с его товарами в корзине
         costumer_result = await self.db_session.execute(
-            select(Costumer)
-            .where(Costumer.name == costumer_name)
-            .options(selectinload(Costumer.products))
+            select(CostumerProfile)
+            .where(CostumerProfile.name == costumer_name)
+            .options(selectinload(CostumerProfile.products))
         )
         costumer = costumer_result.scalar_one_or_none()
         
@@ -262,16 +268,17 @@ class CostumerRepository:
 
             # Увеличиваем баланс продавца
             await self.db_session.execute(
-                update(Seller)
-                .where(Seller.id == product.seller_id)
-                .values(balance=Seller.balance + product.price)
+                update(SellerProfile)
+                .where(SellerProfile.id == product.seller_id)
+                .values(balance=SellerProfile.balance + product.price)
             )
 
         # 6. Списываем общую стоимость с баланса покупателя
+        print(create_payment(total_cost))
         await self.db_session.execute(
-            update(Costumer)
-            .where(Costumer.name == costumer_name)
-            .values(balance=Costumer.balance - total_cost)
+            update(CostumerProfile)
+            .where(CostumerProfile.name == costumer_name)
+            .values(balance=CostumerProfile.balance - total_cost)
         )
 
         # 7. Очищаем корзину (убираем все товары из корзины)
@@ -285,9 +292,9 @@ class CostumerRepository:
 
         # 8. Получаем обновленного покупателя (корзина должна быть пустой)
         updated_costumer_result = await self.db_session.execute(
-            select(Costumer)
-            .where(Costumer.name == costumer_name)
-            .options(selectinload(Costumer.products))
+            select(CostumerProfile)
+            .where(CostumerProfile.name == costumer_name)
+            .options(selectinload(CostumerProfile.products))
         )
         updated_costumer = updated_costumer_result.scalar_one_or_none()
         
@@ -300,17 +307,17 @@ class CostumerRepository:
         """
         # Определяем условие поиска
         if costumer_name:
-            condition = Costumer.name == costumer_name
+            condition = CostumerProfile.name == costumer_name
         elif costumer_id:
-            condition = Costumer.id == costumer_id
+            condition = CostumerProfile.id == costumer_id
         else:
             return False
 
         # 1. Получаем покупателя с его товарами в корзине
         costumer_result = await self.db_session.execute(
-            select(Costumer)
+            select(CostumerProfile)
             .where(condition)
-            .options(selectinload(Costumer.products))
+            .options(selectinload(CostumerProfile.products))
         )
         costumer = costumer_result.scalar_one_or_none()
         
@@ -327,8 +334,8 @@ class CostumerRepository:
 
         # 3. Удаляем самого покупателя
         await self.db_session.execute(
-            delete(Costumer)
-            .where(Costumer.id == costumer.id)
+            delete(CostumerProfile)
+            .where(CostumerProfile.id == costumer.id)
         )
 
         await self.db_session.commit()

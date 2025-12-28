@@ -3,8 +3,9 @@ from typing import Annotated, List
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from dependency import get_seller_service
-from sellers.schema import DeleteProductSchema, DeleteSellerSchema, ProductCreateSchema, ProductSchema, SellerCreateSchema, SellerSchema
+from sellers.schema import DeleteProductSchema, DeleteSellerSchema
 from sellers.service import SellerService
+from sellers.user_profile.schema import ProductCreateSchema, ProductSchema, SellerCreateSchema, SellerSchema
 
 router = APIRouter(prefix='/seller', tags=['seller'])
 

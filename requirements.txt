@@ -5,3 +5,7 @@ uvicorn[standard]
 asyncpg
 psycopg2-binary
 redis
+httpx
+aiohttp
+python-jose[cryptography]
+requests

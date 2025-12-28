@@ -1,8 +1,12 @@
 from sqlalchemy import select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload  # Добавь этот импорт
-from sellers.models import Seller, Product
-from sellers.schema import ProductCreateSchema, SellerCreateSchema
+from sellers.models import Product
+#from sellers.schema import ProductCreateSchema, SellerCreateSchema
+from sellers.user_profile.schema import ProductCreateSchema, SellerCreateSchema
+from sellers.user_profile.models import SellerProfile
+
+
 
 class SellerRepository:
     def __init__(self, db_session: AsyncSession):
@@ -11,21 +15,21 @@ class SellerRepository:
     async def get_sellers(self):
         # Загружаем продавцов вместе с товарами
         result = await self.db_session.execute(
-            select(Seller).options(selectinload(Seller.products))
+            select(SellerProfile).options(selectinload(SellerProfile.products))
         )
         return result.scalars().all()
 
-    async def get_seller(self, seller_id: int) -> Seller | None:
+    async def get_seller(self, seller_id: int) -> SellerProfile | None:
         # Загружаем продавца вместе с товарами
         result = await self.db_session.execute(
-            select(Seller)
-            .where(Seller.id == seller_id)
-            .options(selectinload(Seller.products))
+            select(SellerProfile)
+            .where(SellerProfile.id == seller_id)
+            .options(selectinload(SellerProfile.products))
         )
         return result.scalar_one_or_none()
 
-    async def create_seller(self, seller: SellerCreateSchema) -> Seller:
-        seller_model = Seller(name=seller.name)
+    async def create_seller(self, seller: SellerCreateSchema) -> SellerProfile:
+        seller_model = SellerProfile(name=seller.name)
         self.db_session.add(seller_model)
         await self.db_session.commit()
         await self.db_session.refresh(seller_model)
@@ -42,7 +46,7 @@ class SellerRepository:
     async def publish_product(self, product: ProductCreateSchema) -> Product:
         # Находим продавца по id
         seller_result = await self.db_session.execute(
-            select(Seller).where(Seller.id == product.seller_id)
+            select(SellerProfile).where(SellerProfile.id == product.seller_id)
         )
         seller = seller_result.scalar_one_or_none()
         
@@ -114,19 +118,19 @@ class SellerRepository:
         """
         # Определяем условие поиска
         if seller_name:
-            condition = Seller.name == seller_name
+            condition = SellerProfile.name == seller_name
             identifier = f"'{seller_name}'"
         elif seller_id:
-            condition = Seller.id == seller_id
+            condition = SellerProfile.id == seller_id
             identifier = f"с ID {seller_id}"
         else:
             return {"deleted": False, "deleted_products_count": 0}
 
         # 1. Получаем продавца со всеми его товарами
         seller_result = await self.db_session.execute(
-            select(Seller)
+            select(SellerProfile)
             .where(condition)
-            .options(selectinload(Seller.products))
+            .options(selectinload(SellerProfile.products))
         )
         seller = seller_result.scalar_one_or_none()
         
@@ -154,8 +158,8 @@ class SellerRepository:
 
         # 5. Удаляем самого продавца
         await self.db_session.execute(
-            delete(Seller)
-            .where(Seller.id == seller_id_to_delete)
+            delete(SellerProfile)
+            .where(SellerProfile.id == seller_id_to_delete)
         )
 
         await self.db_session.commit()

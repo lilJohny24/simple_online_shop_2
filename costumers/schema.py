@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel, model_validator
 
 from sellers.schema import ProductSchema
@@ -7,6 +7,7 @@ class CostumerSchema(BaseModel):
     id: int
     name: str
     balance: int
+    email: Optional[str] = None
     products: List[ProductSchema] = []
 
     class Config:

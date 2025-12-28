@@ -1,5 +1,5 @@
 from redis import asyncio as Redis 
-from sellers.schema import SellerSchema
+from sellers.user_profile.schema import SellerSchema
 
 
 class SellerCache:
